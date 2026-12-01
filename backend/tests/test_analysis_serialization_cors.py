@@ -91,7 +91,7 @@ def test_failed_serialization_never_commits(monkeypatch):
     connect.assert_not_called()
 
 
-@pytest.mark.parametrize('origin', [ORIGIN, 'http://localhost:3000', 'http://localhost:5173', 'http://localhost:8080'])
+@pytest.mark.parametrize('origin', [ORIGIN, 'https://geosustain-proj.vercel.app', 'http://localhost:3000', 'http://localhost:5173', 'http://localhost:8080'])
 def test_preflight_allows_trusted_origin(monkeypatch, origin):
     monkeypatch.delenv('FRONTEND_ORIGINS', raising=False)
     with TestClient(CorsFastAPI()) as client:

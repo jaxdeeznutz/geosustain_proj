@@ -141,7 +141,7 @@ def audit(output, manuscript=None, live_health=False):
                                                  'Original machine-readable per-class metrics/predictions/weighted F1 and confusion matrices',
                                                  'Experiment environment, timestamp and artifact hash binding Table 13 to shipped pickle'],
                                'note': 'Transcribed manuscript claims, not newly measured or reproduced results. Do not substitute a controlled tooling run for Table 13.'},
-              'deployed_identity': probe_deployed_health('https://geosustain.onrender.com/health') if live_health
+              'deployed_identity': probe_deployed_health('https://geosustain-proj-1.onrender.com/health') if live_health
                   else {'verified': False, 'reason': 'Live identity not probed by this audit invocation; local bytes are not proof of deployed parity.'}}
     if manuscript and Path(manuscript).exists():
         import pymupdf as fitz

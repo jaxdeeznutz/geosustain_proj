@@ -8,7 +8,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 def frontend_origins():
     raw = os.getenv('FRONTEND_ORIGINS', ','.join([
-        'https://geosustain.vercel.app',
+        'https://geosustain.vercel.app', 'https://geosustain-proj.vercel.app',
         'http://localhost:3000', 'http://localhost:5173', 'http://localhost:8080',
     ]))
     origins = []

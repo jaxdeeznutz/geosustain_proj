@@ -34,7 +34,7 @@ class ApiService {
     final selected =
         (_definedBaseUrl.isNotEmpty
                 ? _definedBaseUrl
-                : 'https://geosustain.onrender.com')
+                : 'https://geosustain-proj-1.onrender.com')
             .replaceFirst(RegExp(r'/+$'), '');
     final url = Uri.tryParse(selected);
     if (kReleaseMode &&

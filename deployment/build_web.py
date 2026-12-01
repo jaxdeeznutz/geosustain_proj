@@ -15,7 +15,7 @@ PUBLIC_KEYS = ('FIREBASE_API_KEY','FIREBASE_PROJECT_ID','FIREBASE_SENDER_ID',
                'FIREBASE_WEB_VAPID_KEY')
 
 def config():
-    api=os.getenv('API_BASE_URL','https://geosustain.onrender.com').rstrip('/')
+    api=os.getenv('API_BASE_URL','https://geosustain-proj-1.onrender.com').rstrip('/')
     uri=urlparse(api)
     if uri.scheme!='https' or not uri.hostname or uri.username or uri.password or uri.query or uri.fragment:
         raise ValueError('API_BASE_URL must be an HTTPS origin without credentials, query or fragment')

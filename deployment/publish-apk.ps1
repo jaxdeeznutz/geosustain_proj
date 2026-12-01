@@ -3,7 +3,7 @@ param(
     [string]$RepositoryUrl = 'https://github.com/jaxdeeznutz/geosustain_proj.git',
     [string]$BuildName = '1.0.2',
     [ValidateRange(3, 2147483647)][int]$BuildNumber = 3,
-    [string]$ApiBaseUrl = 'https://geosustain.onrender.com'
+    [string]$ApiBaseUrl = 'https://geosustain-proj-1.onrender.com'
 )
 
 # Run in the owner's normal PowerShell session, with Flutter/Android SDK access
