@@ -36,6 +36,7 @@ class CorsFastAPI(FastAPI):
         return CORSMiddleware(
             super().build_middleware_stack(),
             allow_origins=frontend_origins(),
+            allow_origin_regex=r'^https://geosustain-proj-[a-z0-9]+-geo-c972\.vercel\.app$',
             allow_credentials=True,
             allow_methods=['*'],
             allow_headers=['*'],

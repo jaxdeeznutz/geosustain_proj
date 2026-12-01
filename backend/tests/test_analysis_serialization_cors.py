@@ -91,7 +91,7 @@ def test_failed_serialization_never_commits(monkeypatch):
     connect.assert_not_called()
 
 
-@pytest.mark.parametrize('origin', [ORIGIN, 'https://geosustain-proj.vercel.app', 'http://localhost:3000', 'http://localhost:5173', 'http://localhost:8080'])
+@pytest.mark.parametrize('origin', [ORIGIN, 'https://geosustain-proj.vercel.app', 'https://geosustain-proj-kcwm1ug4g-geo-c972.vercel.app', 'http://localhost:3000', 'http://localhost:5173', 'http://localhost:8080'])
 def test_preflight_allows_trusted_origin(monkeypatch, origin):
     monkeypatch.delenv('FRONTEND_ORIGINS', raising=False)
     with TestClient(CorsFastAPI()) as client:
@@ -110,6 +110,18 @@ def test_untrusted_preview_is_not_implicitly_allowed(monkeypatch):
             'Origin': 'https://attacker.vercel.app', 'Access-Control-Request-Method': 'POST'})
     assert response.status_code == 400
     assert 'access-control-allow-origin' not in response.headers
+
+
+def test_other_projects_and_teams_cannot_use_preview_origin(monkeypatch):
+    monkeypatch.delenv('FRONTEND_ORIGINS', raising=False)
+    with TestClient(CorsFastAPI()) as client:
+        for origin in ('https://attacker-kcwm1ug4g-geo-c972.vercel.app',
+                       'https://geosustain-proj-kcwm1ug4g-other-team.vercel.app'):
+            response = client.options('/api/mobile/login', headers={
+                'Origin': origin, 'Access-Control-Request-Method': 'POST',
+                'Access-Control-Request-Headers': 'content-type'})
+            assert response.status_code == 400
+            assert 'access-control-allow-origin' not in response.headers
 
 
 def test_unhandled_500_including_dependency_has_cors(monkeypatch):
