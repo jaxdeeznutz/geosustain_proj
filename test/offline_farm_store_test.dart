@@ -20,6 +20,25 @@ void main() {
     ],
   );
   setUp(() => SharedPreferences.setMockInitialValues({'account_id': '10'}));
+  test('cached activity and history stay with the signed-in account', () async {
+    await OfflineFarmStore.cacheActivity([
+      {'id': 7, 'message': 'Review ready'},
+    ], 1);
+    await OfflineFarmStore.cacheHistory([
+      {'session_id': 9, 'farm_name': 'My farm'},
+    ]);
+    final own = await OfflineFarmStore.read();
+    expect(
+      OfflineFarmStore.rows(own['activity_cache']['notifications']),
+      hasLength(1),
+    );
+    expect(OfflineFarmStore.rows(own['history_cache']), hasLength(1));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('account_id', '11');
+    final other = await OfflineFarmStore.read();
+    expect(other['activity_cache'], isNull);
+    expect(other['history_cache'], isNull);
+  });
   test(
     'separate pending farms and real capture metadata survive reread',
     () async {

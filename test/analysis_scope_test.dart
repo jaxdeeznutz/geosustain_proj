@@ -8,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geosustain_clean_arranged/main.dart';
 import 'package:geosustain_clean_arranged/api_service.dart';
 import 'package:geosustain_clean_arranged/boundary_draft_store.dart';
+import 'package:geosustain_clean_arranged/offline_farm_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -409,6 +410,27 @@ void main() {
     expect(find.text('1'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  test(
+    'cached farms and recent history appear before network refresh',
+    () async {
+      await OfflineFarmStore.cacheFarms([farm(1)]);
+      await OfflineFarmStore.cacheHistory([analysis(8, 1)]);
+      final api = DelayedHomeApi()..history = Completer<List<dynamic>>();
+      final state = stateWith(api);
+      addTearDown(state.dispose);
+      await state.loadUserData();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(state.farmsLoaded, isTrue);
+      expect(state.farms.single['farm_name'], 'Farm 1');
+      expect(state.historyLoaded, isTrue);
+      expect(state.historyRecords.single['session_id'], 8);
+      api.farmsRequest.complete([farm(1), farm(2)]);
+      api.history!.complete([analysis(8, 1)]);
+      await state.refreshFarms();
+      await state.refreshHistoryData();
+    },
+  );
 
   testWidgets('weather card shows provider time only when available', (
     tester,

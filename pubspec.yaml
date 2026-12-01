@@ -2,7 +2,7 @@ name: geosustain_clean_arranged
 description: "GeoSustain agricultural land analysis and planning support."
 publish_to: 'none'
 
-version: 1.0.1+2
+version: 1.0.3+4
 
 environment:
   sdk: ^3.11.5

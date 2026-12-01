@@ -1311,6 +1311,7 @@ class AnalysisState extends ChangeNotifier {
   Future<void>? _historyRefresh;
   Future<void>? _accountResourcesRefresh;
   Future<void>? _farmsRefresh;
+  Future<void>? _activityRefresh;
   Map<String, dynamic>? selectedFarm;
   String? analysisError;
   bool analysisPending = false;
@@ -1343,7 +1344,15 @@ class AnalysisState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshUnreadNotifications() async {
+  Future<void> refreshUnreadNotifications() {
+    if (currentUser == null) return Future.value();
+    final epoch = _sessionEpoch;
+    return _activityRefresh ??= _refreshUnreadNotifications().whenComplete(() {
+      if (epoch == _sessionEpoch) _activityRefresh = null;
+    });
+  }
+
+  Future<void> _refreshUnreadNotifications() async {
     if (currentUser == null) return;
     final epoch = _sessionEpoch, owner = currentUser?['id'];
     try {
@@ -1356,19 +1365,76 @@ class AnalysisState extends ChangeNotifier {
         (await OfflineFarmStore.read())['events'],
       );
       if (_active(epoch, owner)) {
+        final notifications = OfflineFarmStore.rows(data['notifications']);
         activityPreview
           ..clear()
-          ..addAll(OfflineFarmStore.rows(data['notifications']));
+          ..addAll(notifications);
         activityPreviewLoaded = true;
         setUnreadNotifications(
           (data['unread_count'] as num? ?? 0).toInt() +
               local.where((event) => event['read_at'] == null).length,
         );
         notifyListeners();
+        unawaited(
+          OfflineFarmStore.cacheActivity(
+            notifications,
+            (data['unread_count'] as num? ?? 0).toInt(),
+          ).catchError((_) {}),
+        );
       }
     } catch (_) {
       // Keep the last known count when the activity service is unreachable.
     }
+  }
+
+  Future<void> _restoreCachedWorkspace(int epoch, dynamic owner) async {
+    try {
+      final stored = await OfflineFarmStore.read();
+      if (!_active(epoch, owner)) return;
+      if (!farmsLoaded &&
+          _farmsFetchedAt == null &&
+          (stored['farms_cached_at'] != null ||
+              OfflineFarmStore.rows(stored['farms']).isNotEmpty ||
+              OfflineFarmStore.rows(stored['pending']).isNotEmpty)) {
+        farms
+          ..clear()
+          ..addAll([
+            ...OfflineFarmStore.rows(stored['pending']),
+            ...OfflineFarmStore.rows(stored['farms']),
+          ]);
+        farmsLoaded = true;
+      }
+      if (!historyLoaded &&
+          _historyFetchedAt == null &&
+          stored['history_cache'] is List) {
+        historyRecords
+          ..clear()
+          ..addAll(OfflineFarmStore.rows(stored['history_cache']));
+        recentAnalyses
+          ..clear()
+          ..addAll(
+            historyRecords
+                .where(analysisIsCompleted)
+                .take(3)
+                .map(normalizeRecord),
+          );
+        historyLoaded = true;
+      }
+      final cache = stored['activity_cache'];
+      if (!activityPreviewLoaded && cache is Map) {
+        activityPreview
+          ..clear()
+          ..addAll(OfflineFarmStore.rows(cache['notifications']));
+        activityPreviewLoaded = true;
+        setUnreadNotifications(
+          (cache['unread_count'] as num? ?? 0).toInt() +
+              OfflineFarmStore.rows(
+                stored['events'],
+              ).where((event) => event['read_at'] == null).length,
+        );
+      }
+      notifyListeners();
+    } catch (_) {}
   }
 
   @override
@@ -1424,6 +1490,7 @@ class AnalysisState extends ChangeNotifier {
     _historyRefresh = null;
     _accountResourcesRefresh = null;
     _farmsRefresh = null;
+    _activityRefresh = null;
     _historyFetchedAt = null;
     _farmsFetchedAt = null;
     selectedFarm = null;
@@ -1799,6 +1866,7 @@ class AnalysisState extends ChangeNotifier {
     userLoaded = true;
     notifyListeners();
     if (hasWorkspaceAccess) {
+      unawaited(_restoreCachedWorkspace(_sessionEpoch, currentUser?['id']));
       unawaited(PushNotifications.restore(api));
       if (!webOperator) unawaited(refreshFarms());
       unawaited(refreshHistoryData());
@@ -1894,6 +1962,9 @@ class AnalysisState extends ChangeNotifier {
               .map((r) => Map<String, dynamic>.from(r as Map))
               .where(_ownsRecord),
         );
+      unawaited(
+        OfflineFarmStore.cacheHistory(historyRecords).catchError((_) {}),
+      );
       historyLoaded = true;
       _historyFetchedAt = DateTime.now();
       recentAnalyses

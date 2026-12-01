@@ -48,10 +48,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final account = '${widget.state?.currentUser?['id'] ?? ''}';
     if (account.isNotEmpty && _recentByAccount.containsKey(account)) {
       rows = List<Map<String, dynamic>>.from(_recentByAccount[account]!);
-      loading = rows.isEmpty;
+      loading = false;
     } else if (widget.state?.activityPreviewLoaded == true) {
       rows = List<Map<String, dynamic>>.from(widget.state!.activityPreview);
       loading = false;
+    } else if (account.isNotEmpty) {
+      unawaited(_restoreCachedActivity(account));
     }
     widget.state?.addListener(_showPreview);
     final recent = _recentAt[account];
@@ -71,6 +73,28 @@ class _NotificationsPageState extends State<NotificationsPage> {
         (_) => _openReview(widget.initialSessionId!, null),
       );
     }
+  }
+
+  Future<void> _restoreCachedActivity(String account) async {
+    try {
+      final stored = await OfflineFarmStore.read();
+      final cache = stored['activity_cache'];
+      if (!mounted ||
+          _serverLoaded ||
+          '${widget.state?.currentUser?['id']}' != account ||
+          widget.state?.activityPreviewLoaded == true ||
+          offset != 0 ||
+          type.isNotEmpty ||
+          unreadOnly ||
+          cache is! Map) {
+        return;
+      }
+      setState(() {
+        rows = OfflineFarmStore.rows(cache['notifications']);
+        unread = (cache['unread_count'] as num? ?? 0).toInt();
+        loading = false;
+      });
+    } catch (_) {}
   }
 
   @override
@@ -169,6 +193,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
         offset = target;
       });
       widget.state?.setUnreadNotifications(unread);
+      if (target == 0 && type.isEmpty && !unreadOnly) {
+        unawaited(
+          OfflineFarmStore.cacheActivity(
+            OfflineFarmStore.rows(data['notifications']),
+            (data['unread_count'] as num? ?? 0).toInt(),
+          ).catchError((_) {}),
+        );
+      }
     } catch (failure) {
       if (mounted && generation == request) {
         setState(() => error = friendlyErrorMessage(failure));
@@ -679,7 +711,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: error == null ? _mobileEvents() : [],
+                    children:
+                        error == null || rows.isNotEmpty || local.isNotEmpty
+                        ? _mobileEvents()
+                        : [],
                   ),
           ),
           const SizedBox(height: 14),
@@ -821,7 +856,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   'No notifications match this view. Analysis, submission, review and farm-sync activity appear here.',
                 ),
               ),
-            if (error == null || local.isNotEmpty) ...[..._mobileEvents()],
+            if (error == null || rows.isNotEmpty || local.isNotEmpty)
+              ..._mobileEvents(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

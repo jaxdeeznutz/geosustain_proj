@@ -403,6 +403,7 @@ class FarmDetailsPageState extends State<FarmDetailsPage> {
   late Map<String, dynamic> _farm;
   List<Map<String, dynamic>> _records = [];
   bool _recordsLoaded = false;
+  bool _initialActionOpened = false;
   @override
   void initState() {
     super.initState();
@@ -423,17 +424,26 @@ class FarmDetailsPageState extends State<FarmDetailsPage> {
       });
       return;
     }
-    _load().then((_) {
-      if (!mounted || _notice != null) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (widget.initialAction == 'edit') _editDetails();
-        if (widget.initialAction == 'archive') _archive();
-        if (widget.initialAction == 'results' && _analyses.isNotEmpty) {
-          _openResult(_analyses.first);
-        }
-      });
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openInitialAction());
+    _load().then((_) => _openInitialAction());
+  }
+
+  void _openInitialAction() {
+    if (!mounted || _initialActionOpened) return;
+    switch (widget.initialAction) {
+      case 'edit':
+        _initialActionOpened = true;
+        _editDetails();
+        return;
+      case 'archive':
+        _initialActionOpened = true;
+        _archive();
+        return;
+      case 'results' when _analyses.isNotEmpty:
+        _initialActionOpened = true;
+        _openResult(_analyses.first);
+        return;
+    }
   }
 
   @override

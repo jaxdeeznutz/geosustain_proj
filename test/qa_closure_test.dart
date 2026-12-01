@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geosustain_clean_arranged/main.dart';
 import 'package:geosustain_clean_arranged/api_service.dart';
 import 'package:geosustain_clean_arranged/push_notifications.dart';
+import 'package:geosustain_clean_arranged/offline_farm_store.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -128,6 +129,51 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('Submitted for review'), findsOneWidget);
+    expect(find.text('Loading notifications...'), findsNothing);
+    response.complete(
+      http.Response(
+        '{"notifications":[],"unread_count":0,"has_more":false}',
+        200,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('saved notifications appear before a slow server responds', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'account_id': '101'});
+    await OfflineFarmStore.cacheActivity([
+      {
+        'id': 17,
+        'event_type': 'submitted',
+        'created_at': '2026-12-01T08:00:00Z',
+        'message': 'Assessment submitted for review.',
+      },
+    ], 1);
+    final response = Completer<http.Response>();
+    addTearDown(() {
+      if (!response.isCompleted) {
+        response.complete(
+          http.Response(
+            '{"notifications":[],"unread_count":0,"has_more":false}',
+            200,
+          ),
+        );
+      }
+    });
+    final api = ApiService(client: MockClient((_) => response.future));
+    final state = AnalysisState(api: api)
+      ..currentUser = {'id': 101, 'role': 'farmer'};
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      GeoSustainApp(
+        home: NotificationsPage(state: state, api: api),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
     expect(find.text('Submitted for review'), findsOneWidget);
     expect(find.text('Loading notifications...'), findsNothing);
     response.complete(

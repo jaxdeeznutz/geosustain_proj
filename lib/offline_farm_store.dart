@@ -106,7 +106,34 @@ class OfflineFarmStore {
           .toList();
   static Future<void> cacheFarms(List<Map<String, dynamic>> farms) async {
     final id = await owner();
-    if (id != null) await _change(id, (data) => data['farms'] = farms);
+    if (id != null) {
+      await _change(id, (data) {
+        data['farms'] = farms;
+        data['farms_cached_at'] = DateTime.now().toUtc().toIso8601String();
+      });
+    }
+  }
+
+  static Future<void> cacheHistory(List<Map<String, dynamic>> history) async {
+    final id = await owner();
+    if (id == null) return;
+    await _change(id, (data) {
+      data['history_cache'] = history.take(50).toList();
+    });
+  }
+
+  static Future<void> cacheActivity(
+    List<Map<String, dynamic>> notifications,
+    int unreadCount,
+  ) async {
+    final id = await owner();
+    if (id == null) return;
+    await _change(id, (data) {
+      data['activity_cache'] = {
+        'notifications': notifications,
+        'unread_count': unreadCount,
+      };
+    });
   }
 
   static Future<void> forgetFarm(int farmId) async {
